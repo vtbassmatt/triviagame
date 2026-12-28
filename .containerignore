@@ -1,0 +1,12 @@
+.git
+.gitignore
+.venv
+build-container.sh
+release-container.sh
+run-container.sh
+**/__pycache__
+**/*.pyc
+**/.env
+db.sqlite3*
+db/
+_static

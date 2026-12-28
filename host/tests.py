@@ -1,6 +1,6 @@
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
-from django.test import Client, TestCase
+from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from guardian.shortcuts import assign_perm
 
@@ -9,7 +9,15 @@ from game import models
 User = get_user_model()
 
 
-class PasswordChangeTests(TestCase):
+@override_settings(STORAGES={
+    'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+    'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'},
+})
+class HostTestCase(TestCase):
+    pass
+
+
+class PasswordChangeTests(HostTestCase):
     def setUp(self):
         self.user = User.objects.create_user(
             username='testhost',
@@ -64,7 +72,7 @@ class PasswordChangeTests(TestCase):
         self.assertContains(response, reverse('password_change'))
 
 
-class EditorTests(TestCase):
+class EditorTests(HostTestCase):
     def setUp(self):
         self.user = User.objects.create_user(
             username='editor',
@@ -116,7 +124,7 @@ class EditorTests(TestCase):
         self.assertEqual(question.question, 'Q2')
 
 
-class HostInterfaceTests(TestCase):
+class HostInterfaceTests(HostTestCase):
     def setUp(self):
         self.user = User.objects.create_user(
             username='hoster',
@@ -179,7 +187,7 @@ class HostInterfaceTests(TestCase):
         self.assertEqual(response_row.score, 2)
 
 
-class GameLifecycleIntegrationTests(TestCase):
+class GameLifecycleIntegrationTests(HostTestCase):
     def setUp(self):
         self.host_user = User.objects.create_user(
             username='integration_host',

@@ -6,15 +6,19 @@ It was recently named "Tr¿via" because I couldn't think of a better name.
 ## To get started
 
 Tested locally with Python 3.14 on macOS.
+Copy `triviagame/settings/template.env` to `triviagame/settings/.env` and set
+a development secret before starting.
+The local database is stored at `db/db.sqlite3`; back up and move an existing
+root-level `db.sqlite3` there before starting.
 
 ```
-uv install
+uv sync
 uv run ./manage.py migrate
 uv run ./manage.py createsuperuser
 uv run ./manage.py runserver
 ```
 
-- Open your browser and head to https://127.0.0.1:8000/backstage
+- Open your browser and head to http://127.0.0.1:8000/backstage
 - Login with the superuser you created
 - You're now in the Django admin, so:
   - Add a Game
@@ -23,6 +27,8 @@ uv run ./manage.py runserver
 
 On the Game entry in the admin, you can click "View on site" to open the "join as host" flow.
 From there, click "Manage game" and you can find the "Player join" link.
+
+See [container deployment](container.md) for build and deployment instructions.
 
 ## Editing a game
 
