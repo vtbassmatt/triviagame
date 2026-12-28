@@ -18,6 +18,7 @@ RUN uv sync --locked --no-dev --group prod --no-install-project --no-python-down
     && chown trivia:trivia /data
 
 COPY manage.py ./
+COPY gunicorn.conf.py ./
 COPY game/ game/
 COPY host/ host/
 COPY triviagame/ triviagame/
@@ -27,4 +28,4 @@ RUN DJANGO_SECRET_KEY=build-only-placeholder ./manage.py collectstatic --noinput
 USER 10001:10001
 EXPOSE 8000
 
-CMD ["gunicorn", "--bind", "0.0.0.0:8000", "triviagame.wsgi:application"]
+CMD ["gunicorn", "triviagame.wsgi:application", "--graceful-timeout", "30", "--timeout", "120"]

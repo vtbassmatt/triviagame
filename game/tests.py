@@ -55,6 +55,19 @@ class StaticServingTests(SimpleTestCase):
     'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'},
 })
 class HomeViewTests(TestCase):
+    def test_home_accepts_forwarded_headers_without_remote_address(self):
+        response = self.client.get(
+            reverse('home'),
+            REMOTE_ADDR='',
+            HTTP_X_FORWARDED_FOR='192.0.2.1, 192.0.2.2',
+            HTTP_X_FORWARDED_HOST='first.example, last.example',
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.wsgi_request.META['REMOTE_ADDR'], '')
+        self.assertEqual(response.wsgi_request.META['HTTP_X_FORWARDED_FOR'], '192.0.2.2')
+        self.assertEqual(response.wsgi_request.META['HTTP_X_FORWARDED_HOST'], 'last.example')
+
     def test_home_clears_team_when_team_and_game_do_not_match(self):
         game_one = models.Game.objects.create(name='Game 1', state=models.Game.GameState.ACCEPTING_TEAMS)
         game_two = models.Game.objects.create(name='Game 2', state=models.Game.GameState.ACCEPTING_TEAMS)

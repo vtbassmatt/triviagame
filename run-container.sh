@@ -18,6 +18,8 @@ fi
 set -- hub.vtbassmatt.com/triviagame:latest "$@"
 set -- --rm --userns=keep-id:uid=10001,gid=10001 \
     -p 127.0.0.1:8000:8000 \
+    --env GUNICORN_BIND=0.0.0.0:8000 \
+    --env GUNICORN_WORKERS=2 \
     --mount "type=bind,src=$dotenv,dst=/app/triviagame/settings/.env,readonly" \
     --mount "type=bind,src=$data,dst=/data" "$@"
 if [ -t 0 ] && [ -t 1 ]; then

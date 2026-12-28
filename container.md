@@ -25,14 +25,19 @@ this builds for Linux amd64 and pushes to `hub.vtbassmatt.com`; it publishes
 `hub.vtbassmatt.com/triviagame:sha-<full-commit-sha>`. Verify that the desired
 image has been published before deploying, and pin a tested tag or digest.
 
-The container runs as UID/GID 10001 and listens on TCP port 8000. Supply
+The container runs as UID/GID 10001. Gunicorn accepts a systemd-activated
+socket; otherwise it binds to `GUNICORN_BIND` (default `0.0.0.0:8000`).
+`GUNICORN_WORKERS` and `LOG_LEVEL` control workers and logging. Supply
 `DJANGO_SECRET_KEY` securely at runtime, keep it stable across releases, and set
 `ALLOWED_HOSTS` to a comma-separated list of public hostnames. `DEBUG` defaults
 to false; the development key in `template.env` must not be used in production.
 HTTPS CSRF trusted origins are derived from `ALLOWED_HOSTS`. Terminate HTTPS at a
 reverse proxy and forward requests to the container; do not expose Gunicorn
-directly to the Internet. Map port 8000 to an available loopback-only host port;
-the image does not implement a host Unix socket activation contract.
+directly to the Internet. With TCP, map the container port to an available
+loopback-only host port. With socket activation, configure the container runtime
+to pass the listening socket to Gunicorn and restrict access to trusted proxies.
+SELinux policy must permit Gunicorn to use the inherited socket; verify this
+with the deployment's actual socket and container labels.
 
 Mount persistent, writable storage at `/data`: the default `DATABASE_URL` is
 `sqlite:////data/db.sqlite3`. Preserve and back up the existing database during
