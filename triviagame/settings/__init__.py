@@ -58,6 +58,7 @@ MIDDLEWARE = [
     # 'triviagame.middleware.NonHtmlDebugToolbarMiddleware', # enable only in local dev
     'triviagame.middleware.MultipleProxyMiddleware',
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -104,7 +105,7 @@ MESSAGE_TAGS = {
 DATABASES = {
     'default': config(
         'DATABASE_URL',
-        default="sqlite:///" + os.path.join(BASE_DIR, "db.sqlite3"),
+        default="sqlite:///" + os.path.join(BASE_DIR, "db", "db.sqlite3"),
         cast=db_url,
     )
 }
@@ -158,8 +159,15 @@ RUNSERVER_ON = 'trivia.localhost:8000'
 
 # Static files (CSS, JavaScript, Images)
 
-STATIC_URL = 'static/'
+STATIC_URL = '/static/'
 STATIC_ROOT = config('STATIC_DIR', default=BASE_DIR / '_static')
+
+STORAGES = {
+    'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+    'staticfiles': {
+        'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage',
+    },
+}
 
 # Default primary key field type
 

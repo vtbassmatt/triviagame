@@ -1,0 +1,58 @@
+# Container deployment
+
+The `Containerfile` builds a Python 3.14 image with Gunicorn. Run
+`sh build-container.sh` for the local container host's architecture, or
+`sh build-container.sh amd64` to select an architecture. This builds locally
+without pushing. A build from a dirty checkout uses a `-working` suffix on its
+commit tag. The image's `COMMIT_HASH` is the short commit hash, with `-working`
+appended for a dirty checkout; `DEPLOY_REF` is the current Git ref.
+
+For local use, copy `triviagame/settings/template.env` to
+`triviagame/settings/.env` and set a development secret. After building, run
+`sh run-container.sh migrate --noinput`, then `sh run-container.sh` to serve
+the app at `http://127.0.0.1:8000/`. Additional arguments are passed to
+`manage.py`, for example `sh run-container.sh createsuperuser`. The helper
+mounts the settings file read-only and shares `db/db.sqlite3` with bare
+runserver. If you have an existing `db.sqlite3` in the project root, stop the
+app, back it up, and move it to `db/db.sqlite3` before starting either mode.
+The helper maps the current user to the image's UID/GID so the database
+directory is writable.
+
+To release from a clean checkout with Podman and registry credentials
+configured, run `sh release-container.sh`. Like Beer Tracker's release process,
+this builds for Linux amd64 and pushes to `hub.vtbassmatt.com`; it publishes
+`hub.vtbassmatt.com/triviagame:latest` and
+`hub.vtbassmatt.com/triviagame:sha-<full-commit-sha>`. Verify that the desired
+image has been published before deploying, and pin a tested tag or digest.
+
+The container runs as UID/GID 10001 and listens on TCP port 8000. Supply
+`DJANGO_SECRET_KEY` securely at runtime, keep it stable across releases, and set
+`ALLOWED_HOSTS` to a comma-separated list of public hostnames. `DEBUG` defaults
+to false; the development key in `template.env` must not be used in production.
+HTTPS CSRF trusted origins are derived from `ALLOWED_HOSTS`. Terminate HTTPS at a
+reverse proxy and forward requests to the container; do not expose Gunicorn
+directly to the Internet. Map port 8000 to an available loopback-only host port;
+the image does not implement a host Unix socket activation contract.
+
+Mount persistent, writable storage at `/data`: the default `DATABASE_URL` is
+`sqlite:////data/db.sqlite3`. Preserve and back up the existing database during
+migration. `DATABASE_URL` can be overridden, but the image does not include
+drivers for PostgreSQL or MySQL. SQLite's directory must be writable for journal
+files as well as the database.
+
+The container collects static assets at build time and serves them at `/static/`
+through WhiteNoise with Brotli and gzip compression. Route `/static/` to the
+application; no shared static mount or runtime collection is needed. Leave
+`STATIC_DIR` unset at runtime so it points to the assets included in the image.
+
+The `/data` mount must be writable by container UID/GID 10001, accounting for
+any rootless UID mapping. Before starting a new release, run migrations as a
+one-off container from the same image, with the same environment and data mount:
+
+```
+./manage.py migrate --noinput
+```
+
+The image does not run migrations automatically; do not run concurrent migrations.
+`COMMIT_HASH` and `DEPLOY_REF` are display metadata and can be overridden at
+runtime if needed.

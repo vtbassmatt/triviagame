@@ -1,10 +1,59 @@
-from django.test import TestCase
+from io import StringIO
+import re
+from tempfile import TemporaryDirectory
+from urllib.parse import urljoin
+
+import brotli
+from django.contrib.staticfiles.storage import staticfiles_storage
+from django.core.management import call_command
+from django.test import Client, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
 from game import models
 from game.views import compute_leaderboard_data
 
 
+class StaticServingTests(SimpleTestCase):
+    def test_collected_static_files_are_served_with_brotli(self):
+        with TemporaryDirectory() as static_dir:
+            with override_settings(DEBUG=False, STATIC_ROOT=static_dir):
+                call_command('collectstatic', interactive=False, verbosity=0, stdout=StringIO())
+                client = Client()
+                css_url = staticfiles_storage.url('bootstrap/bootstrap.min.css')
+                self.assertRegex(css_url, r'/static/bootstrap/bootstrap\.min\.[0-9a-f]{12}\.css$')
+                self.assertContains(client.get('/'), css_url)
+                response = client.get(css_url, HTTP_ACCEPT_ENCODING='br')
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response['Content-Encoding'], 'br')
+                css = brotli.decompress(b''.join(response.streaming_content))
+                self.assertIn(b'bootstrap', css)
+                response.close()
+                source_map = re.search(rb'sourceMappingURL=([^\s*]+)', css)
+                self.assertIsNotNone(source_map)
+                map_url = urljoin(css_url, source_map.group(1).decode())
+                self.assertRegex(map_url, r'bootstrap\.min\.css\.[0-9a-f]{12}\.map$')
+                map_response = client.get(map_url)
+                self.assertEqual(map_response.status_code, 200)
+                map_response.close()
+                iframe = client.get('/host/monaco/iframe/')
+                self.assertEqual(iframe.status_code, 200)
+                for asset in ('index-576d4b0e.js', 'markdown-07c3fa1e.js',
+                              'javascript-d763fa04.js', 'typescript-354e3a82.js',
+                              'tsMode-7732dea4.js', 'editor.worker.bundle.js'):
+                    url = staticfiles_storage.url(f'monaco/{asset}')
+                    self.assertContains(iframe, url)
+                    resource = client.get(url)
+                    self.assertEqual(resource.status_code, 200)
+                    if asset == 'index-576d4b0e.js':
+                        self.assertIn(b'window.triviaMonacoAssets[o]', b''.join(resource.streaming_content))
+                    resource.close()
+                self.assertEqual(client.get('/static/not-present.css').status_code, 404)
+
+
+@override_settings(STORAGES={
+    'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+    'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'},
+})
 class HomeViewTests(TestCase):
     def test_home_clears_team_when_team_and_game_do_not_match(self):
         game_one = models.Game.objects.create(name='Game 1', state=models.Game.GameState.ACCEPTING_TEAMS)
