@@ -32,7 +32,10 @@ See [container deployment](container.md) for build and deployment instructions.
 
 ## Editing a game
 
-`TODO`!
+Use **Manage game** to create pages and questions. Page descriptions, questions,
+and answers use plain multiline textareas and accept Markdown. Markdown is
+rendered when viewing the content, not while editing it. Close the game before
+changing its pages or questions.
 
 ## Running a game
 

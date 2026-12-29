@@ -2,6 +2,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
+from django.utils.html import escape
 from guardian.shortcuts import assign_perm
 
 from game import models
@@ -122,6 +123,155 @@ class EditorTests(HostTestCase):
         question = page.question_set.get(order=2)
         self.assertRedirects(response, reverse('edit_page', args=(page.id,)))
         self.assertEqual(question.question, 'Q2')
+
+
+class NativeEditorTests(HostTestCase):
+    description = '# Round\n\nA "quote", <tag>, & caf\u00e9.'
+    question_text = '**Question**\n\nWhat is <this> & "that"?'
+    answer_text = '*Answer*\n\nA different "quote" & caf\u00e9.'
+
+    def setUp(self):
+        self.user = User.objects.create_user(username='native-editor')
+        self.client.force_login(self.user)
+        self.game = models.Game.objects.create(name='Native Editor Game')
+        assign_perm('change_game', self.user, self.game)
+        self.page = models.Page.objects.create(
+            game=self.game, order=1, title='Round 1', description=self.description,
+        )
+        self.question = models.Question.objects.create(
+            page=self.page, order=1, question=self.question_text, answer=self.answer_text,
+        )
+        self.page_routes = [
+            (reverse('new_page', args=(self.game.id,)), {}),
+            (reverse('edit_page_metadata', args=(self.page.id,)), {'HTTP_HX_REQUEST': 'true'}),
+        ]
+        self.question_routes = [
+            (reverse('new_question', args=(self.page.id,)), {}),
+            (reverse('edit_question', args=(self.question.id,)), {}),
+        ]
+
+    def assert_native_fields(self, response, values):
+        self.assertContains(response, '<textarea ', count=len(values))
+        for name, value in values.items():
+            self.assertContains(response, f'<textarea name="{name}"')
+            self.assertContains(response, f'for="id_{name}"')
+            if value:
+                self.assertContains(response, escape(value))
+        self.assertNotContains(response, '<iframe')
+        self.assertNotContains(response, '/static/monaco/')
+        self.assertNotContains(response, '/host/monaco/')
+
+    def test_create_and_edit_forms_render_native_fields(self):
+        cases = [
+            (*self.page_routes[0], {'description': ''}),
+            (*self.page_routes[1], {'description': self.description}),
+            (*self.question_routes[0], {'question': '', 'answer': ''}),
+            (*self.question_routes[1], {'question': self.question_text, 'answer': self.answer_text}),
+        ]
+        for url, headers, values in cases:
+            with self.subTest(url=url):
+                self.assert_native_fields(self.client.get(url, **headers), values)
+
+    def test_page_create_and_htmx_update_preserve_multiline_markdown(self):
+        for url, headers in self.page_routes:
+            with self.subTest(url=url):
+                response = self.client.post(url, {
+                    'title': 'Updated round', 'description': self.description + '\n\n- More',
+                    'is_hidden': 'on',
+                }, **headers)
+                if headers:
+                    self.assertEqual(response.status_code, 200)
+                    self.assertEqual(response['HX-Refresh'], 'true')
+                    page = self.page
+                    page.refresh_from_db()
+                else:
+                    page = self.game.page_set.get(order=2)
+                    self.assertRedirects(response, reverse('edit_page', args=(page.id,)))
+                self.assertEqual(page.description, self.description + '\n\n- More')
+                self.assertEqual(page.title, 'Updated round')
+                self.assertTrue(page.is_hidden)
+
+    def test_question_create_and_update_preserve_independent_markdown_fields(self):
+        for url, headers in self.question_routes:
+            with self.subTest(url=url):
+                response = self.client.post(url, {
+                    'question': self.question_text + '\n\n- More',
+                    'answer': self.answer_text + '\n\n1. Extra',
+                    'possible_points': 3,
+                }, **headers)
+                self.assertRedirects(response, reverse('edit_page', args=(self.page.id,)))
+                question = self.question if url == self.question_routes[1][0] else self.page.question_set.get(order=2)
+                question.refresh_from_db()
+                self.assertEqual(question.question, self.question_text + '\n\n- More')
+                self.assertEqual(question.answer, self.answer_text + '\n\n1. Extra')
+                self.assertEqual(question.possible_points, 3)
+
+    def test_invalid_submissions_retain_text_and_show_errors(self):
+        for url, headers in self.page_routes:
+            with self.subTest(url=url):
+                response = self.client.post(url, {
+                    'title': '', 'description': self.description + '\n\nUnsaved',
+                }, **headers)
+                self.assert_native_fields(response, {'description': self.description + '\n\nUnsaved'})
+                form_name = 'page_form' if headers else 'form'
+                self.assertIn('title', response.context[form_name].errors)
+                self.assertContains(response, 'This field is required.')
+        for url, headers in self.question_routes:
+            with self.subTest(url=url):
+                response = self.client.post(url, {
+                    'question': self.question_text + '\n\nUnsaved',
+                    'answer': self.answer_text + '\n\nUnsaved', 'possible_points': 0,
+                }, **headers)
+                self.assert_native_fields(response, {
+                    'question': self.question_text + '\n\nUnsaved',
+                    'answer': self.answer_text + '\n\nUnsaved',
+                })
+                form_name = 'question_form' if url == self.question_routes[1][0] else 'form'
+                self.assertIn('possible_points', response.context[form_name].errors)
+                self.assertContains(response, 'Ensure this value is greater than or equal to 1.')
+        self.page.refresh_from_db()
+        self.question.refresh_from_db()
+        self.assertEqual(self.page.description, self.description)
+        self.assertEqual(self.question.question, self.question_text)
+        self.assertEqual(self.question.answer, self.answer_text)
+        self.assertEqual(self.game.page_set.count(), 1)
+        self.assertEqual(self.page.question_set.count(), 1)
+
+    def test_optional_description_and_answer_can_be_cleared(self):
+        for url, headers in self.page_routes:
+            self.client.post(url, {'title': 'Empty description', 'description': ''}, **headers)
+        for url, headers in self.question_routes:
+            self.client.post(url, {'question': 'Required question', 'answer': '', 'possible_points': 1}, **headers)
+        self.assertEqual(list(self.game.page_set.values_list('description', flat=True)), ['', ''])
+        self.assertEqual(list(self.page.question_set.values_list('answer', flat=True)), ['', ''])
+
+    def test_editor_requires_game_permission(self):
+        self.client.force_login(User.objects.create_user(username='non-editor'))
+        for url, headers in self.page_routes + self.question_routes:
+            with self.subTest(url=url):
+                self.assertEqual(self.client.get(url, **headers).status_code, 403)
+                self.assertEqual(self.client.post(url, {
+                    'title': 'Forbidden', 'description': 'Forbidden',
+                    'question': 'Forbidden', 'answer': 'Forbidden', 'possible_points': 1,
+                }, **headers).status_code, 403)
+
+    def test_open_game_rejects_editor_submissions(self):
+        self.game.state = models.Game.GameState.ACCEPTING_TEAMS
+        self.game.save()
+        for url, headers in self.page_routes + self.question_routes:
+            with self.subTest(url=url):
+                response = self.client.post(url, {
+                    'title': 'Forbidden', 'description': 'Forbidden',
+                    'question': 'Forbidden', 'answer': 'Forbidden', 'possible_points': 1,
+                }, **headers)
+                self.assertContains(response, 'Cannot edit an open game')
+        self.page.refresh_from_db()
+        self.question.refresh_from_db()
+        self.assertEqual(self.page.description, self.description)
+        self.assertEqual(self.question.question, self.question_text)
+        self.assertEqual(self.question.answer, self.answer_text)
+        self.assertEqual(self.game.page_set.count(), 1)
+        self.assertEqual(self.page.question_set.count(), 1)
 
 
 class HostInterfaceTests(HostTestCase):

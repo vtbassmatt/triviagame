@@ -37,18 +37,7 @@ class StaticServingTests(SimpleTestCase):
                 map_response = client.get(map_url)
                 self.assertEqual(map_response.status_code, 200)
                 map_response.close()
-                iframe = client.get('/host/monaco/iframe/')
-                self.assertEqual(iframe.status_code, 200)
-                for asset in ('index-576d4b0e.js', 'markdown-07c3fa1e.js',
-                              'javascript-d763fa04.js', 'typescript-354e3a82.js',
-                              'tsMode-7732dea4.js', 'editor.worker.bundle.js'):
-                    url = staticfiles_storage.url(f'monaco/{asset}')
-                    self.assertContains(iframe, url)
-                    resource = client.get(url)
-                    self.assertEqual(resource.status_code, 200)
-                    if asset == 'index-576d4b0e.js':
-                        self.assertIn(b'window.triviaMonacoAssets[o]', b''.join(resource.streaming_content))
-                    resource.close()
+                self.assertEqual(client.get('/host/monaco/iframe/').status_code, 404)
                 self.assertEqual(client.get('/static/not-present.css').status_code, 404)
 
 
