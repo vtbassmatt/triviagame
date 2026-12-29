@@ -1,6 +1,7 @@
 # Container deployment
 
-The `Containerfile` builds a Python 3.14 image with Gunicorn. Run
+The `Containerfile` builds a Python 3.14 image with Gunicorn, using uv 0.14.0
+to install the locked dependencies (including the `prod` group). Run
 `sh build-container.sh` for the local container host's architecture, or
 `sh build-container.sh amd64` to select an architecture. This builds locally
 without pushing. A build from a dirty checkout uses a `-working` suffix on its
