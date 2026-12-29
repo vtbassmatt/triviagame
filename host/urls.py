@@ -40,5 +40,4 @@ urlpatterns = [
         template_name='host/password_change_done.html',
     ), name='password_change_done'),
     path('auth/', include('django.contrib.auth.urls')),
-    path('monaco/iframe/', views.monaco_iframe, name='monaco_iframe'),
 ]

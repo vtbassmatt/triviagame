@@ -8,7 +8,6 @@ from game.widgets import (
     Bs5Textarea,
     Bs5Select,
 )
-from host.widgets import MonacoEditor
 
 
 User = get_user_model()
@@ -56,7 +55,7 @@ class PageForm(forms.ModelForm):
             'title': Bs5TextInput(attrs={
                 'autocomplete': 'off',
             }),
-            'description': MonacoEditor,
+            'description': Bs5Textarea,
         }
         labels = {
             'title': 'Page title',
@@ -76,8 +75,8 @@ class QuestionForm(forms.ModelForm):
             'possible_points',
         ]
         widgets = {
-            'question': MonacoEditor,
-            'answer': MonacoEditor,
+            'question': Bs5Textarea,
+            'answer': Bs5Textarea,
             'possible_points': Bs5NumberInput,
         }
         labels = {
