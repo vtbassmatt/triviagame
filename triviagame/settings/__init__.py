@@ -3,9 +3,11 @@ settings.py but with space to store .env files next door
 """
 
 import os
+import platform
 from pathlib import Path
 
 from decouple import config, Csv
+from django import get_version
 from django.contrib.messages import constants as message_constants
 from dj_database_url import parse as db_url
 
@@ -32,6 +34,8 @@ CSRF_TRUSTED_ORIGINS = [f"https://{host}" for host in config(
 
 COMMIT_HASH = config('COMMIT_HASH', default='-')
 DEPLOY_REF = config('DEPLOY_REF', default='none')
+PYTHON_VERSION = platform.python_version()
+DJANGO_VERSION = get_version()
 
 
 

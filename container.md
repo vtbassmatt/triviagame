@@ -1,11 +1,23 @@
 # Container deployment
 
-The `Containerfile` builds a Python 3.14 image with Gunicorn. Run
+The `Containerfile` builds a Python 3.15 image with Gunicorn, using uv 0.14.0
+to install the locked dependencies (including the `prod` group). Run
 `sh build-container.sh` for the local container host's architecture, or
 `sh build-container.sh amd64` to select an architecture. This builds locally
 without pushing. A build from a dirty checkout uses a `-working` suffix on its
 commit tag. The image's `COMMIT_HASH` is the short commit hash, with `-working`
 appended for a dirty checkout; `DEPLOY_REF` is the current Git ref.
+
+The app uses Django 6.1.4 with Debug Toolbar 9.0 and Guardian 3.5.4 for
+compatibility. Django 6.1 requires SQLite 3.37 or newer, including for local
+runs. Its admin form layout has changed, and Guardian now filters admin lists
+by permissions and enforces complete permission sets and active users.
+Grant any missing permissions explicitly rather than enabling legacy fallbacks.
+
+`sqlparse` is a dependency of both Django and Debug Toolbar. The lockfile uses
+0.6.1, its final upstream release, which includes the latest upstream security
+fixes. Track [Django's maintenance discussion](https://forum.djangoproject.com/t/sqlparse-is-no-longer-maintained-implications-for-django/46346)
+for a supported successor; removing Debug Toolbar alone does not remove this dependency.
 
 For local use, copy `triviagame/settings/template.env` to
 `triviagame/settings/.env` and set a development secret. After building, run
@@ -60,4 +72,5 @@ one-off container from the same image, with the same environment and data mount:
 
 The image does not run migrations automatically; do not run concurrent migrations.
 `COMMIT_HASH` and `DEPLOY_REF` are display metadata and can be overridden at
-runtime if needed.
+runtime if needed. The footer also shows the running Python and Django versions, detected
+when Django loads its settings at startup, both locally and in the container.
