@@ -14,6 +14,11 @@ runs. Its admin form layout has changed, and Guardian now filters admin lists
 by permissions and enforces complete permission sets and active users.
 Grant any missing permissions explicitly rather than enabling legacy fallbacks.
 
+`sqlparse` is a dependency of both Django and Debug Toolbar. The lockfile uses
+0.6.1, its final upstream release, which includes the latest upstream security
+fixes. Track [Django's maintenance discussion](https://forum.djangoproject.com/t/sqlparse-is-no-longer-maintained-implications-for-django/46346)
+for a supported successor; removing Debug Toolbar alone does not remove this dependency.
+
 For local use, copy `triviagame/settings/template.env` to
 `triviagame/settings/.env` and set a development secret. After building, run
 `sh run-container.sh migrate --noinput`, then `sh run-container.sh` to serve
