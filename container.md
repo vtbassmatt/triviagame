@@ -8,6 +8,12 @@ without pushing. A build from a dirty checkout uses a `-working` suffix on its
 commit tag. The image's `COMMIT_HASH` is the short commit hash, with `-working`
 appended for a dirty checkout; `DEPLOY_REF` is the current Git ref.
 
+The app uses Django 6.1.4 with Debug Toolbar 9.0 and Guardian 3.5.4 for
+compatibility. Django 6.1 requires SQLite 3.37 or newer, including for local
+runs. Its admin form layout has changed, and Guardian now filters admin lists
+by permissions and enforces complete permission sets and active users.
+Grant any missing permissions explicitly rather than enabling legacy fallbacks.
+
 For local use, copy `triviagame/settings/template.env` to
 `triviagame/settings/.env` and set a development secret. After building, run
 `sh run-container.sh migrate --noinput`, then `sh run-container.sh` to serve
