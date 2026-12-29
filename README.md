@@ -5,7 +5,7 @@ It was recently named "Tr¿via" because I couldn't think of a better name.
 
 ## To get started
 
-Tested locally with Python 3.14 on macOS.
+Tested locally with Python 3.15 on macOS.
 Copy `triviagame/settings/template.env` to `triviagame/settings/.env` and set
 a development secret before starting.
 The local database is stored at `db/db.sqlite3`; back up and move an existing
