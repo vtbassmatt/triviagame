@@ -1,9 +1,11 @@
 from io import StringIO
+import platform
 import re
 from tempfile import TemporaryDirectory
 from urllib.parse import urljoin
 
 import brotli
+from django import get_version
 from django.contrib.staticfiles.storage import staticfiles_storage
 from django.core.management import call_command
 from django.test import Client, SimpleTestCase, TestCase, override_settings
@@ -55,6 +57,19 @@ class StaticServingTests(SimpleTestCase):
     'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'},
 })
 class HomeViewTests(TestCase):
+    @override_settings(COMMIT_HASH='abc123', DEPLOY_REF='main')
+    def test_footer_shows_deployment_details_and_runtime_versions(self):
+        response = self.client.get(reverse('home'))
+
+        self.assertContains(
+            response,
+            '<small>(git:<span class="font-monospace">abc123</span> '
+            'ref:<span class="font-monospace">main</span> '
+            f'python:<span class="font-monospace">{platform.python_version()}</span> '
+            f'django:<span class="font-monospace">{get_version()}</span>)</small>',
+            html=True,
+        )
+
     def test_home_accepts_forwarded_headers_without_remote_address(self):
         response = self.client.get(
             reverse('home'),

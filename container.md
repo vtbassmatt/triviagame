@@ -61,4 +61,5 @@ one-off container from the same image, with the same environment and data mount:
 
 The image does not run migrations automatically; do not run concurrent migrations.
 `COMMIT_HASH` and `DEPLOY_REF` are display metadata and can be overridden at
-runtime if needed.
+runtime if needed. The footer also shows the running Python and Django versions, detected
+when Django loads its settings at startup, both locally and in the container.
