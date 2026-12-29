@@ -7,3 +7,4 @@ workers = int(os.environ.get('GUNICORN_WORKERS', multiprocessing.cpu_count() * 2
 accesslog = '-'
 errorlog = '-'
 loglevel = os.environ.get('LOG_LEVEL', default='info')
+control_socket_disable = True

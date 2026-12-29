@@ -1,6 +1,6 @@
 # Container deployment
 
-The `Containerfile` builds a Python 3.15 image with Gunicorn, using uv 0.14.0
+The `Containerfile` builds a Python 3.15 image with Gunicorn 27.0.1, using uv 0.14.0
 to install the locked dependencies (including the `prod` group). Run
 `sh build-container.sh` for the local container host's architecture, or
 `sh build-container.sh amd64` to select an architecture. This builds locally
@@ -50,6 +50,23 @@ loopback-only host port. With socket activation, configure the container runtime
 to pass the listening socket to Gunicorn and restrict access to trusted proxies.
 SELinux policy must permit Gunicorn to use the inherited socket; verify this
 with the deployment's actual socket and container labels.
+
+Gunicorn's control socket is disabled: the non-root container user has no home
+directory, and this deployment does not need a new management endpoint. Use
+signals for management (`HUP` for worker reloads, `TERM` for graceful shutdown).
+Gunicorn may warn that Django supplied body bytes for a `HEAD` response. It
+correctly drops those bytes; this is a
+[known Django/Gunicorn logging issue](https://code.djangoproject.com/ticket/37512),
+not a failed request. Do not relax HTTP parsing or suppress other server errors.
+
+Keep HTTP forwarding (`proxy_pass` in nginx). Gunicorn also supports the
+[uWSGI binary protocol](https://gunicorn.org/uwsgi/), but using it requires
+`protocol = "uwsgi"` in Gunicorn and matching `uwsgi_pass` / `uwsgi_params`
+configuration in nginx. Restrict TCP access with `--uwsgi-allow-from` to trusted
+proxies; Unix sockets instead require filesystem access restrictions. This is
+separate from choosing TCP versus Unix sockets: HTTP `proxy_pass` can also use a
+Unix socket. No performance benefit has been measured for this app, so changing
+protocols adds configuration and testing costs without a demonstrated need.
 
 Mount persistent, writable storage at `/data`: the default `DATABASE_URL` is
 `sqlite:////data/db.sqlite3`. Preserve and back up the existing database during
